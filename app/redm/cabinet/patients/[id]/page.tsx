@@ -376,6 +376,7 @@ export default function PatientDetailPage() {
   const [docDate,      setDocDate]      = useState('');
   const [delDocConfirm, setDelDocConfirm] = useState<string | null>(null);
   const [docSaving,    setDocSaving]    = useState(false);
+  const [imageEnvoi,   setImageEnvoi]   = useState(false);
   const [docError,     setDocError]     = useState('');
   const [docsLoading,  setDocsLoading]  = useState(true);
   const [docsError,    setDocsError]    = useState('');
@@ -482,7 +483,7 @@ export default function PatientDetailPage() {
     setDocType(newType);
     // Auto-remplir le template si le contenu est vide ou était un template précédent
     const prevTemplate = TEMPLATES[docType] ? templateToRich(TEMPLATES[docType]!) : '';
-    if (isRichEmpty(docContenu) || docContenu === prevTemplate) {
+    if (!editingDoc && (isRichEmpty(docContenu) || docContenu === prevTemplate)) {
       setDocContenu(TEMPLATES[newType] ? templateToRich(TEMPLATES[newType]!) : '');
     }
   }
@@ -1017,18 +1018,17 @@ export default function PatientDetailPage() {
             {/* Corps */}
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                {!editingDoc && (
                   <div style={{ flex: '1 1 240px' }}>
                     <label style={lbl}>TYPE DE DOCUMENT</label>
                     <select style={{ ...inp, cursor: 'pointer', height: 48 }}
                       value={docType}
                       onChange={e => handleDocTypeChange(e.target.value as DocType)}>
+                      {!DOC_TYPES.includes(docType) && <option value={docType} style={{ background: T.bg, color: T.text }}>{docType}</option>}
                       {DOC_TYPES.map(t => (
                         <option key={t} value={t} style={{ background: T.bg, color: T.text }}>{t}</option>
                       ))}
                     </select>
                   </div>
-                )}
                 <div style={{ flex: '2 1 320px' }}>
                   <label style={lbl}>TITRE DU DOCUMENT *</label>
                   <input style={{ ...inp, height: 48 }}
@@ -1045,7 +1045,7 @@ export default function PatientDetailPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <label style={lbl}>CONTENU DU DOCUMENT</label>
-                <RichEditor value={docContenu} onChange={setDocContenu} minHeight="max(260px, calc(94vh - 400px))" maxHeight="max(260px, calc(94vh - 400px))" placeholder="Rédigez le contenu du document ici…" />
+                <RichEditor images onBusy={setImageEnvoi} value={docContenu} onChange={setDocContenu} minHeight="max(260px, calc(94vh - 400px))" maxHeight="max(260px, calc(94vh - 400px))" placeholder="Rédigez le contenu du document ici…" />
               </div>
             </div>
 
@@ -1061,9 +1061,9 @@ export default function PatientDetailPage() {
                   style={{ fontFamily: MONO, fontSize: 14, letterSpacing: '0.12em', padding: '13px 24px', cursor: 'pointer', background: 'transparent', color: T.muted, border: `1px solid ${T.border}` }}>
                   ANNULER
                 </button>
-                <button onClick={submitDoc} disabled={!docTitre.trim() || docSaving}
+                <button onClick={submitDoc} disabled={!docTitre.trim() || docSaving || imageEnvoi}
                   style={{ fontFamily: MONO, fontSize: 15, letterSpacing: '0.14em', padding: '13px 32px', cursor: docTitre.trim() && !docSaving ? 'pointer' : 'not-allowed', background: docTitre.trim() ? 'rgba(209,183,124,0.20)' : 'rgba(255,255,255,0.04)', color: docTitre.trim() ? T.gold : T.dim, border: `2px solid ${docTitre.trim() ? 'rgba(209,183,124,0.55)' : 'rgba(255,255,255,0.10)'}`, opacity: docTitre.trim() ? 1 : 0.6 }}>
-                  {docSaving ? '⟳ ENREGISTREMENT...' : editingDoc ? '✔ ENREGISTRER LES MODIFICATIONS' : '✔ ENREGISTRER LE DOCUMENT'}
+                  {imageEnvoi ? '⏳ IMAGE EN COURS…' : docSaving ? '⟳ ENREGISTREMENT...' : editingDoc ? '✔ ENREGISTRER LES MODIFICATIONS' : '✔ ENREGISTRER LE DOCUMENT'}
                 </button>
               </div>
             </div>

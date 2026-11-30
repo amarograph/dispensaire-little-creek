@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 /* Contenu des documents du cabinet : texte enrichi (gras, italique, titres, listes…).
    Stocké dans le champ `contenu` existant sous forme de HTML nettoyé, précédé d'un marqueur.
@@ -22,6 +22,7 @@ export const RICH_CSS = `
   .rich-doc td, .rich-doc th { border: 1px solid #8a7a60; padding: 4px 8px; }
   .rich-doc strong, .rich-doc b { font-weight: 700; }
   .rich-doc em, .rich-doc i { font-style: italic; }
+  .rich-doc img { display: block; max-width: 100%; height: auto; margin: 0.8em auto; }
 `;
 
 /* ── Utilitaires texte ── */
@@ -79,9 +80,43 @@ function plainTextToHtml(text: string) {
   return text.replace(/\r/g, '').split('\n').map(l => l.trim() ? `<div>${escapeHtml(l)}</div>` : '<div><br></div>').join('');
 }
 
-/* ── Nettoyage HTML (liste blanche, aucun attribut) ── */
+/* ── Images ── seules celles envoyées dans le stockage du site sont conservées */
+function imageAutorisee(src: string) {
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '');
+  return !!base && src.startsWith(`${base}/storage/v1/object/public/`);
+}
+
+/* Réduit l'image (1600 px max) et la convertit en JPEG avant l'envoi */
+function compresserImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, c.width, c.height);   // transparence → fond blanc
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
+    img.src = url;
+  });
+}
+
+async function envoyerImage(file: File): Promise<string> {
+  const dataUrl = await compresserImage(file);
+  const r = await fetch('/api/cabinet/images', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.url) throw new Error(d.error ?? `Erreur ${r.status}`);
+  return d.url;
+}
+
+/* ── Nettoyage HTML (liste blanche, aucun attribut hormis l'adresse des images du site) ── */
 const KEEP = new Set(['P', 'DIV', 'BR', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD']);
-const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TITLE', 'HEAD', 'SVG', 'CANVAS', 'NOSCRIPT', 'TEMPLATE', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT', 'IMG', 'VIDEO', 'AUDIO']);
+const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TITLE', 'HEAD', 'SVG', 'CANVAS', 'NOSCRIPT', 'TEMPLATE', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT', 'VIDEO', 'AUDIO']);
 
 function cleanChildren(src: Node, dst: Node, doc: Document) {
   src.childNodes.forEach(child => {
@@ -94,6 +129,11 @@ function cleanChildren(src: Node, dst: Node, doc: Document) {
     const el = child as HTMLElement;
     const tag = el.tagName.toUpperCase();
     if (DROP.has(tag)) return;
+    if (tag === 'IMG') {
+      const src = el.getAttribute('src') ?? '';
+      if (imageAutorisee(src)) { const i = doc.createElement('img'); i.setAttribute('src', src); i.setAttribute('alt', ''); dst.appendChild(i); }
+      return;
+    }
 
     const st = el.style;
     const fw = (st?.fontWeight ?? '').toLowerCase();
@@ -154,6 +194,7 @@ export function templateToRich(text: string): string {
 }
 
 export function isRichEmpty(value: string): boolean {
+  if (/<img\b/i.test(value)) return false;
   return value.replace(RICH_MARKER, '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() === '';
 }
 
@@ -173,11 +214,18 @@ export function RichContent({ value, style }: { value: string; style?: React.CSS
 }
 
 /* ── Éditeur ── */
-export function RichEditor({ value, onChange, minHeight = 420, maxHeight, placeholder }: {
+export function RichEditor({ value, onChange, minHeight = 420, maxHeight, placeholder, images = false, onBusy }: {
   value: string; onChange: (v: string) => void; minHeight?: number | string; maxHeight?: number | string; placeholder?: string;
+  /** autorise le collage / glisser-déposer d'images */
+  images?: boolean;
+  /** vrai tant qu'une image est en cours d'envoi (pour bloquer l'enregistrement) */
+  onBusy?: (busy: boolean) => void;
 }) {
   const ref  = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
+  const enCours = useRef(0);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreurImage, setErreurImage] = useState('');
 
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -197,12 +245,58 @@ export function RichEditor({ value, onChange, minHeight = 420, maxHeight, placeh
     emit();
   }
 
+  function positionCurseur(): Range | null {
+    const sel = window.getSelection();
+    return sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  }
+
+  async function ajouterImages(files: File[], position: Range | null) {
+    enCours.current += 1; setEnvoi(true); setErreurImage(''); onBusy?.(true);
+    try {
+      for (const file of files) {
+        const url = await envoyerImage(file);
+        const el = ref.current; if (!el) return;
+        el.focus();
+        const sel = window.getSelection();
+        if (sel) {
+          let r = position;
+          if (!r || !el.contains(r.commonAncestorContainer)) { r = document.createRange(); r.selectNodeContents(el); r.collapse(false); }
+          sel.removeAllRanges(); sel.addRange(r);
+        }
+        document.execCommand('insertHTML', false, `<img src="${url}" alt=""><div><br></div>`);
+        position = positionCurseur();
+        emit();
+      }
+    } catch (e) {
+      setErreurImage(`Image non ajoutée : ${e instanceof Error ? e.message : 'erreur'}`);
+    } finally {
+      enCours.current -= 1;
+      if (enCours.current === 0) { setEnvoi(false); onBusy?.(false); }
+    }
+  }
+
+  const fichiersImages = (list: FileList) => Array.from(list).filter(f => f.type.startsWith('image/'));
+
+  function onDrop(e: React.DragEvent<HTMLDivElement>) {
+    if (!images) return;
+    const files = fichiersImages(e.dataTransfer.files);
+    if (!files.length) return;
+    e.preventDefault();
+    const position = document.caretRangeFromPoint?.(e.clientX, e.clientY) ?? null;
+    ajouterImages(files, position);
+  }
+
   function onPaste(e: React.ClipboardEvent<HTMLDivElement>) {
     e.preventDefault();
     const html = e.clipboardData.getData('text/html');
     const text = e.clipboardData.getData('text/plain');
+    // Image seule (capture d'écran, « copier l'image ») : on l'envoie puis on l'affiche
+    if (images && !text.trim()) {
+      const files = fichiersImages(e.clipboardData.files);
+      if (files.length) { ajouterImages(files, positionCurseur()); return; }
+    }
     let out: string;
-    if (html && /<(b|strong|i|em|u|h[1-6]|ul|ol|li|p|div|br|table|span)\b/i.test(html)) out = sanitizeHtml(html);
+    if (html && /<(b|strong|i|em|u|h[1-6]|ul|ol|li|p|div|br|table|span|img)\b/i.test(html)) out = sanitizeHtml(html);
     else out = MD_DETECT.test(text) ? markdownToHtml(text) : plainTextToHtml(text);
     document.execCommand('insertHTML', false, out);
     emit();
@@ -219,7 +313,9 @@ export function RichEditor({ value, onChange, minHeight = 420, maxHeight, placeh
         <button type="button" title="Souligné" onMouseDown={e => { e.preventDefault(); exec('underline'); }} style={{ ...btn, textDecoration: 'underline' }}>U</button>
         <button type="button" title="Liste à puces" onMouseDown={e => { e.preventDefault(); exec('insertUnorderedList'); }} style={btn}>• Liste</button>
         <button type="button" title="Retirer la mise en forme de la sélection" onMouseDown={e => { e.preventDefault(); exec('removeFormat'); }} style={btn}>⌫ Format</button>
-        <span style={{ fontFamily: MONO, fontSize: 13, color: '#C8BEA5', marginLeft: 4 }}>Collez directement depuis ChatGPT : gras, italique, titres et listes sont conservés.</span>
+        <span style={{ fontFamily: MONO, fontSize: 13, color: '#C8BEA5', marginLeft: 4 }}>Collez directement depuis ChatGPT : gras, italique, titres et listes sont conservés.{images ? ' Vous pouvez aussi coller une image.' : ''}</span>
+        {envoi && <span style={{ fontFamily: MONO, fontSize: 13, color: '#E8A04C' }}>⏳ Envoi de l’image…</span>}
+        {erreurImage && <span style={{ fontFamily: MONO, fontSize: 13, color: '#DF9A88' }}>{erreurImage}</span>}
       </div>
       <div
         ref={ref}
@@ -231,6 +327,7 @@ export function RichEditor({ value, onChange, minHeight = 420, maxHeight, placeh
         onInput={emit}
         onBlur={emit}
         onPaste={onPaste}
+        onDrop={onDrop}
         style={{ flex: 1, minHeight, maxHeight, background: '#FFFFFF', color: '#1A1A1A', border: '2px solid #C8BEA5', padding: '28px 34px', fontFamily: MONO, fontSize: 15, lineHeight: 1.9, outline: 'none', overflowY: 'auto', boxSizing: 'border-box' }}
       />
     </div>

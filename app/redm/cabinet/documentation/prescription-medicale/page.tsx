@@ -127,6 +127,7 @@ export default function PrescriptionMedicalePage() {
   const [savedDoc,    setSavedDoc]    = useState<DocResult | null>(null);
   const [savedPat,    setSavedPat]    = useState<Patient | null>(null);
   const [saving,      setSaving]      = useState(false);
+  const [imageEnvoi,  setImageEnvoi]  = useState(false);
   const [saveError,   setSaveError]   = useState('');
 
   useEffect(() => {
@@ -212,7 +213,7 @@ export default function PrescriptionMedicalePage() {
     }
   }
 
-  const canSubmit = saving ? false : useExisting ? !!selectedPat : !!newNom.trim();
+  const canSubmit = saving || imageEnvoi ? false : useExisting ? !!selectedPat : !!newNom.trim();
 
   async function saveAsPng() {
     const el = printRef.current;
@@ -381,7 +382,7 @@ export default function PrescriptionMedicalePage() {
             <span style={{ fontFamily: MONO, fontSize: 14, color: T.dim }}>Remplacer les [ ] par les informations du patient</span>
           </div>
           <div style={{ padding: '18px 24px 24px', display: 'flex', flexDirection: 'column' }}>
-            <RichEditor value={contenu} onChange={setContenu} minHeight={520} />
+            <RichEditor images onBusy={setImageEnvoi} value={contenu} onChange={setContenu} minHeight={520} />
           </div>
         </section>
 
