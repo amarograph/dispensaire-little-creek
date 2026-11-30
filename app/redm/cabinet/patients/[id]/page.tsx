@@ -4,6 +4,7 @@ import Emblem, { Ico } from '@/app/redm/_components/Emblem';
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import { createPortal } from 'react-dom';
 import { RichEditor, RichContent, templateToRich, isRichEmpty, plainLength } from '@/app/redm/_components/RichDoc';
 import { cleNom } from '@/lib/cabinet-nom';
 
@@ -23,7 +24,7 @@ interface Dossier {
   traitement: string; prochaine: string;
   statut: Statut; confidentiel: boolean; createdAt: string;
 }
-type DocType = 'Synthèse de consultation' | 'Prescription médicale' | 'Rapport médical' | 'Lettre de correspondance' | "Note d'évolution" | 'Attestation';
+type DocType = 'Synthèse de consultation' | 'Prescription médicale' | 'Rapport médical' | 'Lettre de correspondance' | "Note d'évolution" | 'Attestation' | 'Exercices prescrits' | 'Observations' | 'Compte rendu';
 interface Document {
   id: string; patientId: string; type: DocType;
   titre: string; contenu: string; date: string; createdAt: string;
@@ -123,16 +124,18 @@ const EQ_INFO: Record<string, { label: string; desc: string; col: string }> = {
   II:  { label: 'Degré II — Modéré', desc: 'Atteinte notable nécessitant observation régulière et encadrement',      col: '#786030' },
   III: { label: 'Degré III — Grave', desc: 'Altération profonde des fonctions morales, nécessitant surveillance étroite', col: '#8B4040' },
 };
-const DOC_TYPES: DocType[] = ['Synthèse de consultation', 'Prescription médicale', 'Rapport médical', 'Lettre de correspondance', "Note d'évolution", 'Attestation'];
+const DOC_TYPES: DocType[] = ['Synthèse de consultation', 'Prescription médicale', 'Rapport médical', 'Lettre de correspondance', "Note d'évolution", 'Attestation', 'Exercices prescrits', 'Observations', 'Compte rendu'];
 const DOC_ICONS: Record<DocType, string> = {
   'Synthèse de consultation': '📋', 'Prescription médicale': '💊',
   'Rapport médical': '🔬', 'Lettre de correspondance': '✉️',
   "Note d'évolution": '📝', 'Attestation': '📜',
+  'Exercices prescrits': '📝', 'Observations': '📋', 'Compte rendu': '📋',
 };
 const DOC_COL: Record<DocType, string> = {
   'Synthèse de consultation': '#D1B77C', 'Prescription médicale': '#A8B991',
   'Rapport médical': '#AAB9C6', 'Lettre de correspondance': '#786030',
   "Note d'évolution": '#6B4A78', 'Attestation': '#8B4040',
+  'Exercices prescrits': '#A8B991', 'Observations': '#AAB9C6', 'Compte rendu': '#D1B77C',
 };
 
 /* ── Templates ── */
@@ -306,6 +309,9 @@ ou immédiatement en cas de :
 const PAI_COL:  Record<StatutPaiement, string> = { 'PAYÉ': '#A8B991', 'EN ATTENTE': '#D1B77C', 'ANNULÉ': '#8B4040' };
 const PAI_ICON: Record<StatutPaiement, string> = { 'PAYÉ': '✔', 'EN ATTENTE': '⏳', 'ANNULÉ': '✕' };
 function fmt$(n: number) { return n.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' $'; }
+
+/** « 27 » ou « 27 ans » → « 27 ans » */
+function ageAns(a: string) { return `${a.replace(/\s*ans?\s*$/i, '')} ans`; }
 
 /* ── Styles ── */
 const inp: React.CSSProperties = { fontFamily: MONO, fontSize: 16, background: 'rgba(0,0,0,0.28)', border: `1px solid ${T.border}`, color: T.text, padding: '10px 14px', outline: 'none', boxSizing: 'border-box', width: '100%' };
@@ -623,7 +629,7 @@ export default function PatientDetailPage() {
           <p style={{ margin: '0 0 16px' }}>Je soussigné, <strong>Docteur François De Millet</strong>, médecin – thérapeute exerçant au sein du L'ORDRES DES MÉDECINS - Hôpital de Little Creek - Dispensaire de Valentine, certifie avoir procédé, en date du <strong>{rpDisplay(certDoc.date)}</strong>, à la rédaction du présent document concernant :</p>
           <p style={{ paddingLeft: 28, margin: '0 0 16px' }}>
             <strong>Nom et Prénom :</strong> {dossier.patientPrenom} {dossier.patientNom}<br />
-            {dossier.patientAge ? <><strong>Âge :</strong> {dossier.patientAge} ans<br /></> : null}
+            {dossier.patientAge ? <><strong>Âge :</strong> {ageAns(dossier.patientAge)}<br /></> : null}
             {dossier.patientMetier ? <><strong>Profession :</strong> {dossier.patientMetier}<br /></> : null}
             <strong>Type de suivi :</strong> {dossier.type}
           </p>
@@ -680,7 +686,7 @@ export default function PatientDetailPage() {
           <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
               <span style={{ fontFamily: DISPLAY, fontSize: 33, color: T.text }}>{dossier.patientPrenom} {dossier.patientNom}</span>
-              {dossier.patientAge && <span style={{ fontFamily: MONO, fontSize: 15, color: T.muted }}>{dossier.patientAge} ans</span>}
+              {dossier.patientAge && <span style={{ fontFamily: MONO, fontSize: 15, color: T.muted }}>{ageAns(dossier.patientAge)}</span>}
               {dossier.patientMetier && <span style={{ fontFamily: MONO, fontSize: 14, color: T.dim }}>· {dossier.patientMetier}</span>}
               {dossier.confidentiel && <span style={{ fontFamily: MONO, fontSize: 14, color: '#DF9A88', background: '#8B404018', padding: '2px 8px' }}>CONFIDENTIEL</span>}
             </div>
@@ -883,7 +889,7 @@ export default function PatientDetailPage() {
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontFamily: DISPLAY, fontSize: 20, color: T.text }}>{doc.titre}</div>
-                        <div style={{ fontFamily: MONO, fontSize: 14, color: T.dim, marginTop: 2 }}>{doc.date}{doc.contenu ? ` · ${plainLength(doc.contenu)} caractères` : ''}</div>
+                        <div style={{ fontFamily: MONO, fontSize: 14, color: T.dim, marginTop: 2 }}>{doc.type} · {doc.date}{doc.contenu ? ` · ${plainLength(doc.contenu)} caractères` : ''}</div>
                       </div>
                       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                         <button onClick={() => setCertDoc(doc)}
@@ -994,71 +1000,76 @@ export default function PatientDetailPage() {
         );
       })()}
 
-      {/* ══ PANNEAU DOCUMENT ══ */}
-      {docPanelOpen && (
-        <>
-          <div onClick={() => setDocPanelOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', zIndex: 40 }} />
-          <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 600, background: T.bg, borderLeft: `2px solid ${T.gold}`, zIndex: 50, display: 'flex', flexDirection: 'column', animation: 'slide-in 0.25s ease' }}>
-            {/* En-tête panneau */}
-            <div style={{ padding: '24px 28px 18px', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-              <div style={{ fontFamily: DISPLAY, fontSize: 24, color: T.gold }}>{editingDoc ? '✎ Modifier le document' : '✚ Nouveau document'}</div>
-              <button onClick={() => setDocPanelOpen(false)} style={{ background: 'transparent', border: 'none', color: T.muted, fontSize: 26, cursor: 'pointer' }}>✕</button>
+      {/* ══ FENÊTRE DOCUMENT — rendue dans <body> pour couvrir tout l'écran ══ */}
+      {docPanelOpen && createPortal(
+        <div onMouseDown={e => { if (e.target === e.currentTarget) setDocPanelOpen(false); }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(5,15,22,0.85)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div style={{ width: 'min(1040px, 100%)', maxHeight: '94vh', background: T.bg, border: '1px solid rgba(209,183,124,0.45)', borderTop: `4px solid ${T.gold}`, boxShadow: '0 24px 70px rgba(0,0,0,0.6)', display: 'flex', flexDirection: 'column' }}>
+            {/* En-tête */}
+            <div style={{ padding: '18px 28px', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexShrink: 0 }}>
+              <div>
+                <div style={{ fontFamily: DISPLAY, fontSize: 26, color: T.gold }}>{editingDoc ? '✎ Modifier le document' : '✚ Nouveau document'}</div>
+                <div style={{ fontFamily: MONO, fontSize: 13, color: T.muted, marginTop: 4, letterSpacing: '0.08em' }}>Dossier de {dossier.patientPrenom} {dossier.patientNom}</div>
+              </div>
+              <button onClick={() => setDocPanelOpen(false)} title="Fermer" style={{ background: 'transparent', border: 'none', color: T.muted, fontSize: 26, cursor: 'pointer' }}>✕</button>
             </div>
 
-            {/* Corps scrollable */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '22px 28px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-              {/* Type de document */}
-              {!editingDoc && (
-                <div>
-                  <label style={lbl}>TYPE DE DOCUMENT</label>
-                  <select style={{ ...inp, cursor: 'pointer' }}
-                    value={docType}
-                    onChange={e => handleDocTypeChange(e.target.value as DocType)}>
-                    {DOC_TYPES.map(t => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {/* Titre + Date */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'end' }}>
-                <div>
+            {/* Corps */}
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                {!editingDoc && (
+                  <div style={{ flex: '1 1 240px' }}>
+                    <label style={lbl}>TYPE DE DOCUMENT</label>
+                    <select style={{ ...inp, cursor: 'pointer', height: 48 }}
+                      value={docType}
+                      onChange={e => handleDocTypeChange(e.target.value as DocType)}>
+                      {DOC_TYPES.map(t => (
+                        <option key={t} value={t} style={{ background: T.bg, color: T.text }}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div style={{ flex: '2 1 320px' }}>
                   <label style={lbl}>TITRE DU DOCUMENT *</label>
-                  <input style={{ ...inp, fontSize: 18, padding: '12px 16px' }}
+                  <input style={{ ...inp, height: 48 }}
                     value={docTitre} onChange={e => setDocTitre(e.target.value)}
                     placeholder="Intitulé du document…" />
                 </div>
-                <div>
+                <div style={{ flex: '0 0 160px' }}>
                   <label style={lbl}>DATE (RP)</label>
-                  <input style={{ ...inp, width: 140, textAlign: 'center' }}
+                  <input style={{ ...inp, height: 48, textAlign: 'center' }}
                     value={docDate} onChange={e => setDocDate(e.target.value)}
                     placeholder="JJ/MM/AAAA" />
                 </div>
               </div>
 
-              {/* Contenu libre */}
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <label style={lbl}>CONTENU DE LA SÉANCE</label>
-                <RichEditor value={docContenu} onChange={setDocContenu} minHeight="calc(100vh - 360px)" placeholder="Rédigez le compte rendu de la séance ici…" />
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <label style={lbl}>CONTENU DU DOCUMENT</label>
+                <RichEditor value={docContenu} onChange={setDocContenu} minHeight="max(260px, calc(94vh - 400px))" maxHeight="max(260px, calc(94vh - 400px))" placeholder="Rédigez le contenu du document ici…" />
               </div>
             </div>
 
-            {/* Pied fixe — bouton enregistrer */}
-            <div style={{ padding: '16px 28px 24px', borderTop: `1px solid ${T.border}`, flexShrink: 0 }}>
+            {/* Pied */}
+            <div style={{ padding: '14px 28px 18px', borderTop: `1px solid ${T.border}`, flexShrink: 0 }}>
               {docError && (
                 <div style={{ marginBottom: 10, padding: '8px 14px', background: 'rgba(200,80,80,0.12)', border: '1px solid rgba(200,80,80,0.35)', color: '#DF9A88', fontFamily: MONO, fontSize: 14 }}>
                   <Emblem name="alerte" size={21} inline />{docError}
                 </div>
               )}
-              <button onClick={submitDoc} disabled={!docTitre.trim() || docSaving}
-                style={{ width: '100%', fontFamily: MONO, fontSize: 16, letterSpacing: '0.14em', padding: '14px', cursor: docTitre.trim() && !docSaving ? 'pointer' : 'not-allowed', background: docTitre.trim() ? 'rgba(209,183,124,0.20)' : 'rgba(255,255,255,0.04)', color: docTitre.trim() ? T.gold : T.dim, border: `2px solid ${docTitre.trim() ? 'rgba(209,183,124,0.55)' : 'rgba(255,255,255,0.06)'}` }}>
-                {docSaving ? '⟳ ENREGISTREMENT...' : editingDoc ? '✔ ENREGISTRER LES MODIFICATIONS' : '✔ ENREGISTRER LE DOCUMENT'}
-              </button>
+              <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                <button onClick={() => setDocPanelOpen(false)}
+                  style={{ fontFamily: MONO, fontSize: 14, letterSpacing: '0.12em', padding: '13px 24px', cursor: 'pointer', background: 'transparent', color: T.muted, border: `1px solid ${T.border}` }}>
+                  ANNULER
+                </button>
+                <button onClick={submitDoc} disabled={!docTitre.trim() || docSaving}
+                  style={{ fontFamily: MONO, fontSize: 15, letterSpacing: '0.14em', padding: '13px 32px', cursor: docTitre.trim() && !docSaving ? 'pointer' : 'not-allowed', background: docTitre.trim() ? 'rgba(209,183,124,0.20)' : 'rgba(255,255,255,0.04)', color: docTitre.trim() ? T.gold : T.dim, border: `2px solid ${docTitre.trim() ? 'rgba(209,183,124,0.55)' : 'rgba(255,255,255,0.10)'}`, opacity: docTitre.trim() ? 1 : 0.6 }}>
+                  {docSaving ? '⟳ ENREGISTREMENT...' : editingDoc ? '✔ ENREGISTRER LES MODIFICATIONS' : '✔ ENREGISTRER LE DOCUMENT'}
+                </button>
+              </div>
             </div>
           </div>
-        </>
+        </div>,
+        document.body
       )}
     </div>
   );

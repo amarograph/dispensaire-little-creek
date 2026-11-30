@@ -173,8 +173,8 @@ export function RichContent({ value, style }: { value: string; style?: React.CSS
 }
 
 /* ── Éditeur ── */
-export function RichEditor({ value, onChange, minHeight = 420, placeholder }: {
-  value: string; onChange: (v: string) => void; minHeight?: number | string; placeholder?: string;
+export function RichEditor({ value, onChange, minHeight = 420, maxHeight, placeholder }: {
+  value: string; onChange: (v: string) => void; minHeight?: number | string; maxHeight?: number | string; placeholder?: string;
 }) {
   const ref  = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
@@ -231,7 +231,7 @@ export function RichEditor({ value, onChange, minHeight = 420, placeholder }: {
         onInput={emit}
         onBlur={emit}
         onPaste={onPaste}
-        style={{ flex: 1, minHeight, background: '#FFFFFF', color: '#1A1A1A', border: '2px solid #C8BEA5', padding: '28px 34px', fontFamily: MONO, fontSize: 15, lineHeight: 1.9, outline: 'none', overflowY: 'auto', boxSizing: 'border-box' }}
+        style={{ flex: 1, minHeight, maxHeight, background: '#FFFFFF', color: '#1A1A1A', border: '2px solid #C8BEA5', padding: '28px 34px', fontFamily: MONO, fontSize: 15, lineHeight: 1.9, outline: 'none', overflowY: 'auto', boxSizing: 'border-box' }}
       />
     </div>
   );

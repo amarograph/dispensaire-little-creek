@@ -235,7 +235,7 @@ export default function PatientsPage() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                       <span style={{ fontFamily: DISPLAY, fontSize: 20, color: T.text }}>{nomComplet || d.patientNom}</span>
-                      {d.patientAge && <span style={{ fontFamily: MONO, fontSize: 14, color: T.muted }}>{d.patientAge} ans</span>}
+                      {d.patientAge && <span style={{ fontFamily: MONO, fontSize: 14, color: T.muted }}>{d.patientAge.replace(/\s*ans?\s*$/i, '')} ans</span>}
                       {d.patientMetier && <span style={{ fontFamily: MONO, fontSize: 14, color: T.dim }}>· {d.patientMetier}</span>}
                       {d.confidentiel && <span style={{ fontFamily: MONO, fontSize: 14, color: '#DF9A88', background: '#8B404018', padding: '1px 6px' }}>CONFIDENTIEL</span>}
                     </div>
