@@ -54,7 +54,7 @@ const DEFAULTS: DashboardConfig = {
     subtitle:      'Registre des soins, actes medicaux et comptabilite',
     modules:       'Modules du Dispensaire',
     panelEtat:     'Etat du Dispensaire',
-    panelRegistre: 'Registre du Jour',
+    panelRegistre: 'Notes importantes',
     panelPatients: 'Patients en Salle',
   },
   dispensaire: {
@@ -343,7 +343,7 @@ export default function RedmDashboardAdmin() {
               ['titres.subtitle',      'Description sous le titre',                 cfg.titres.subtitle],
               ['titres.modules',       'Titre de la section modules',               cfg.titres.modules],
               ['titres.panelEtat',     'Titre panneau — État',                      cfg.titres.panelEtat],
-              ['titres.panelRegistre', 'Titre panneau — Registre',                  cfg.titres.panelRegistre],
+              ['titres.panelRegistre', 'Titre panneau — Notes importantes',         cfg.titres.panelRegistre],
               ['titres.panelPatients', 'Titre panneau — Patients',                  cfg.titres.panelPatients],
             ] as [string, string, string][]).map(([field, label, def]) => (
               <div key={field}>
@@ -405,9 +405,9 @@ export default function RedmDashboardAdmin() {
           </div>
         </div>
 
-        {/* REGISTRE DU JOUR */}
+        {/* NOTES IMPORTANTES */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '28px 32px' }}>
-          <SectionTitle title="REGISTRE DU JOUR" />
+          <SectionTitle title="NOTES IMPORTANTES" />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {cfg.registre.map((r, i) => (
               <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
