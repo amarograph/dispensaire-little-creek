@@ -24,6 +24,15 @@ const COLORS_PATIENT = [
   { label: 'Orange (attente)', val: '#80682D' },
 ];
 
+const COLORS_ENCADRE = [
+  { label: 'Doré',   val: '#D1B77C' },
+  { label: 'Vert',   val: '#A8B991' },
+  { label: 'Rouge',  val: '#DF9A88' },
+  { label: 'Bleu',   val: '#88AAC0' },
+  { label: 'Orange', val: '#E8A04C' },
+];
+
+interface Encadre      { id: string; titre: string; texte: string; couleur: string; visible: boolean; }
 interface RegistreItem { heure: string; msg: string; dot: string; }
 interface PatientItem  { nom: string; etat: string; col: string; }
 interface CitationData { text: string; author: string; }
@@ -45,9 +54,11 @@ interface DashboardConfig {
   registre: RegistreItem[]; patients: PatientItem[];
   citation: CitationData; stats: StatItem[]; titres: TitresData;
   dispensaire: DispensaireInfo;
+  encadres: Encadre[];
 }
 
 const DEFAULTS: DashboardConfig = {
+  encadres: [],
   titres: {
     surtitle:      "Dispensaire Medical · Comté de West Elizabeth",
     title:         'Carnet du dispensaire',
@@ -166,6 +177,7 @@ export default function RedmDashboardAdmin() {
             ...c, ...d,
             titres:      { ...DEFAULTS.titres,      ...(d.titres ?? {}) },
             dispensaire: { ...DEFAULTS.dispensaire, ...(d.dispensaire ?? {}) },
+            encadres:    Array.isArray(d.encadres) ? d.encadres : [],
           }));
           setFormKey(k => k + 1); // remount inputs with loaded defaultValues
         }
@@ -185,6 +197,13 @@ export default function RedmDashboardAdmin() {
   function collectCfg(): DashboardConfig {
     const t = cfg.titres;
     return {
+      encadres: cfg.encadres.map((e, i) => ({
+        id:      e.id,
+        titre:   readText(`encadres.${i}.titre`).trim(),
+        texte:   readText(`encadres.${i}.texte`),
+        couleur: e.couleur,
+        visible: e.visible,
+      })),
       titres: {
         surtitle:      readText('titres.surtitle')      || t.surtitle,
         title:         readText('titres.title')          || t.title,
@@ -246,6 +265,26 @@ export default function RedmDashboardAdmin() {
     const collected = collectCfg();
     setCfg(fn(collected));
     setFormKey(k => k + 1);
+  }
+
+  function addEncadre() {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    mutate(c => ({ ...c, encadres: [...c.encadres, { id, titre: '', texte: '', couleur: '#D1B77C', visible: true }] }));
+  }
+  function removeEncadre(i: number) {
+    if (!window.confirm('Supprimer cet encadré ? (Pour le cacher seulement, utilise « Masqué ».)')) return;
+    mutate(c => ({ ...c, encadres: c.encadres.filter((_, j) => j !== i) }));
+  }
+  function moveEncadre(i: number, d: -1 | 1) {
+    mutate(c => {
+      const a = [...c.encadres]; const j = i + d;
+      if (j < 0 || j >= a.length) return c;
+      [a[i], a[j]] = [a[j], a[i]];
+      return { ...c, encadres: a };
+    });
+  }
+  function setEncadreProp(i: number, patch: Partial<Encadre>) {
+    setCfg(c => { const a = [...c.encadres]; a[i] = { ...a[i], ...patch }; return { ...c, encadres: a }; });
   }
 
   function addRegistre()             { mutate(c => ({ ...c, registre: [...c.registre, { heure: '', msg: '', dot: '#405B4A' }] })); }
@@ -332,6 +371,38 @@ export default function RedmDashboardAdmin() {
 
       {/* ── ALL FORM CONTENT — key=formKey forces remount on data load / structural changes ── */}
       <div key={formKey} style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
+
+        {/* ENCADRÉS DE L'ACCUEIL */}
+        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '28px 32px' }}>
+          <SectionTitle title="ENCADRÉS DE L'ACCUEIL (colonne de droite)" />
+          <div style={{ fontSize: 14, color: T.muted, lineHeight: 1.7, marginBottom: 18 }}>
+            Crée tes propres encadrés : ils s'affichent sur la page d'accueil, à droite, sous « État du dispensaire ».
+            Un encadré <b style={{ color: T.gold }}>Masqué</b> reste enregistré mais n'apparaît pas. Clique sur « Sauvegarder tout » pour appliquer.
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {cfg.encadres.length === 0 && (
+              <div style={{ padding: 22, textAlign: 'center', color: T.muted, border: `1px dashed ${T.border}`, borderRadius: 10, fontSize: 15 }}>Aucun encadré pour l'instant.</div>
+            )}
+            {cfg.encadres.map((e, i) => (
+              <div key={e.id} style={{ background: 'rgba(0,0,0,0.22)', border: '1px solid rgba(255,255,255,0.07)', borderLeft: `5px solid ${e.visible ? e.couleur : 'rgba(180,160,113,0.25)'}`, borderRadius: 10, padding: '16px 18px', opacity: e.visible ? 1 : 0.65, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input data-field={`encadres.${i}.titre`} defaultValue={e.titre} style={inp({ flex: 1, minWidth: 220 })} placeholder="Titre de l'encadré" />
+                  <ColorSelect value={e.couleur} onChange={v => setEncadreProp(i, { couleur: v })} options={COLORS_ENCADRE} />
+                  <button onClick={() => setEncadreProp(i, { visible: !e.visible })}
+                    title={e.visible ? 'Cliquer pour le masquer' : 'Cliquer pour l’afficher'}
+                    style={{ padding: '9px 16px', borderRadius: 7, fontFamily: MONO, fontSize: 14, cursor: 'pointer', background: e.visible ? 'rgba(80,200,120,0.15)' : 'rgba(200,80,80,0.12)', color: e.visible ? T.green : T.red, border: `1px solid ${e.visible ? 'rgba(80,200,120,0.45)' : 'rgba(200,80,80,0.35)'}`, whiteSpace: 'nowrap' }}>
+                    {e.visible ? '● Visible' : '○ Masqué'}
+                  </button>
+                  <button onClick={() => moveEncadre(i, -1)} disabled={i === 0} title="Monter" style={{ ...btnAdd, marginTop: 0, padding: '9px 13px', opacity: i === 0 ? 0.35 : 1 }}>↑</button>
+                  <button onClick={() => moveEncadre(i, 1)} disabled={i === cfg.encadres.length - 1} title="Descendre" style={{ ...btnAdd, marginTop: 0, padding: '9px 13px', opacity: i === cfg.encadres.length - 1 ? 0.35 : 1 }}>↓</button>
+                  <button onClick={() => removeEncadre(i)} style={btnDel}>✕</button>
+                </div>
+                <textarea data-field={`encadres.${i}.texte`} defaultValue={e.texte} rows={4} style={{ ...inp(), resize: 'vertical', lineHeight: 1.6 }} placeholder="Contenu de l'encadré (les retours à la ligne sont conservés)…" />
+              </div>
+            ))}
+            <button onClick={addEncadre} style={btnAdd}>+ Nouvel encadré</button>
+          </div>
+        </div>
 
         {/* TITRES */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '28px 32px' }}>

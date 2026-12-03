@@ -71,6 +71,10 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
 
   const [CITATION, setCitation] = useState(DEFAULT_CITATION);
 
+  /* Encadrés créés depuis Admin › Tableau de bord REDM (colonne de droite) */
+  type Encadre = { id: string; titre: string; texte: string; couleur: string; visible: boolean };
+  const [encadres, setEncadres] = useState<Encadre[]>([]);
+
   const [DISPENSAIRE,   setDispensaire]   = useState(DEFAULT_DISPENSAIRE);
   const [medecinsCount, setMedecinsCount] = useState<number | null>(null);
   const [preparateursCount, setPreparateursCount] = useState<number | null>(null);
@@ -102,6 +106,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
         if (!d) return;
         if (d.citation)     setCitation(d.citation);
         if (d.dispensaire)  setDispensaire(c => ({ ...c, ...d.dispensaire }));
+        if (Array.isArray(d.encadres)) setEncadres(d.encadres);
       })
       .catch(() => {});
 
@@ -413,6 +418,18 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
 
             </div>
           </div>
+
+          {/* Encadrés personnalisés (visibles seulement s'ils sont activés dans l'admin) */}
+          {encadres.filter(e => e.visible !== false && (e.titre || e.texte)).map(e => (
+            <div key={e.id} style={{ ...PANEL, borderLeft: `4px solid ${e.couleur || '#D1B77C'}`, overflow: 'hidden' }}>
+              {e.titre && <div style={{ ...PANEL_HEAD, color: e.couleur || '#EADCB9' }}>{e.titre}</div>}
+              {e.texte && (
+                <div style={{ padding: '16px 22px', fontFamily: BODY, fontWeight: 400, fontSize: 19, color: '#E3D6B3', lineHeight: 1.7, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                  {e.texte}
+                </div>
+              )}
+            </div>
+          ))}
 
           {/* Citation */}
           <div style={{ ...PANEL, padding: '20px 24px', borderLeft: '3px solid rgba(180,160,113,0.50)' }}>
