@@ -128,7 +128,7 @@ function ColorSelect({ value, onChange, options }: {
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: '50%', background: value, flexShrink: 0 }} />
+      <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: '50%', background: value || 'rgba(180,160,113,0.35)', flexShrink: 0 }} />
       <select value={value} onChange={e => onChange(e.target.value)}
         style={{ padding: '9px 10px', background: '#102B3B', border: '1px solid rgba(180,160,113,0.30)', borderRadius: 7, color: '#E8D8B0', fontFamily: MONO, fontSize: 14, cursor: 'pointer', width: 160 }}>
         {options.map(o => <option key={o.val} value={o.val}>{o.label}</option>)}
@@ -402,8 +402,9 @@ export default function RedmDashboardAdmin() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {cfg.encadres.map((e, i) => e.type ? (
-              <div key={e.id} style={{ background: 'rgba(0,0,0,0.12)', border: '1px solid rgba(255,255,255,0.07)', borderLeft: `5px solid ${e.visible ? T.sepia : 'rgba(180,160,113,0.25)'}`, borderRadius: 10, padding: '14px 18px', opacity: e.visible ? 1 : 0.65, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div key={e.id} style={{ background: 'rgba(0,0,0,0.12)', border: '1px solid rgba(255,255,255,0.07)', borderLeft: `5px solid ${e.visible ? (e.accent || T.sepia) : 'rgba(180,160,113,0.25)'}`, borderRadius: 10, padding: '14px 18px', opacity: e.visible ? 1 : 0.65, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ flex: 1, minWidth: 220, fontSize: 17, color: T.gold }}>{BLOCS_SITE[e.type!]}{BLOCS_AVEC_SECTION.includes(e.type!) && <span style={{ fontSize: 13, color: T.muted, marginLeft: 10 }}>— contenu à modifier plus bas</span>}</span>
+                <ColorSelect value={e.accent ?? ''} onChange={v => setEncadreProp(i, { accent: v })} options={[{ label: 'Par défaut', val: '' }, ...COLORS_ENCADRE]} />
                 <span style={{ fontSize: 12, letterSpacing: 2, color: T.muted, textTransform: 'uppercase' }}>Bloc du site</span>
                 <button onClick={() => setEncadreProp(i, { visible: !e.visible })}
                   title={e.visible ? 'Cliquer pour le masquer' : 'Cliquer pour l’afficher'}

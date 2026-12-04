@@ -183,6 +183,11 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
   }, []);
 
   /* Position et visibilité d'un bloc du site dans la colonne de droite */
+  /* Couleur d'accent choisie dans l'admin pour un bloc du site (vide = apparence d'origine) */
+  const accent = (type: BlocSite) => encadres.find(x => x.type === type)?.accent || '';
+  const panelAccent = (type: BlocSite): React.CSSProperties => accent(type) ? { borderLeft: `4px solid ${accent(type)}` } : {};
+  const headAccent  = (type: BlocSite): React.CSSProperties => accent(type) ? { color: accent(type) } : {};
+
   const bloc = (type: BlocSite): React.CSSProperties => {
     const e = encadres.find(x => x.type === type);
     return { order: e ? encadres.indexOf(e) : 0, ...(!e || e.visible === false ? { display: 'none' } : {}) };
@@ -384,8 +389,8 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
 
           {/* Information dispensaire */}
           <div style={bloc('etat')}>
-          <div style={PANEL}>
-            <div style={PANEL_HEAD}>
+          <div style={{ ...PANEL, ...panelAccent('etat') }}>
+            <div style={{ ...PANEL_HEAD, ...headAccent('etat') }}>
               <span>✦ {TITRES.panelEtat}</span>
             </div>
             <div style={{ padding: '16px 22px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -457,19 +462,19 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
           ))}
 
           {/* Citation */}
-          <div style={{ ...bloc('citation'), ...PANEL, padding: '20px 24px', borderLeft: '3px solid rgba(180,160,113,0.50)' }}>
+          <div style={{ ...bloc('citation'), ...PANEL, padding: '20px 24px', borderLeft: '3px solid rgba(180,160,113,0.50)', ...panelAccent('citation') }}>
             <div style={{ fontFamily: BODY, fontWeight: 300, fontSize: 20, color: '#C8BEA5', lineHeight: 1.80, fontStyle: 'italic' }}>
               "{CITATION.text}"
             </div>
-            <div style={{ fontFamily: MONO, fontSize: 15, color: '#C8BEA5', marginTop: 12, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            <div style={{ fontFamily: MONO, fontSize: 15, color: accent('citation') || '#C8BEA5', marginTop: 12, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               — {CITATION.author}
             </div>
           </div>
 
           {/* Notes importantes (masqué tant qu'il n'est pas activé dans l'admin) */}
           {contenus.notes.length > 0 && (
-            <div style={{ ...PANEL, ...bloc('notes') }}>
-              <div style={PANEL_HEAD}>✦ {contenus.titreNotes}</div>
+            <div style={{ ...PANEL, ...panelAccent('notes'), ...bloc('notes') }}>
+              <div style={{ ...PANEL_HEAD, ...headAccent('notes') }}>✦ {contenus.titreNotes}</div>
               <div style={{ padding: '6px 22px 10px' }}>
                 {contenus.notes.map((n, i) => (
                   <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '10px 0', borderBottom: i < contenus.notes.length - 1 ? '1px solid rgba(180,160,113,0.15)' : 'none' }}>
@@ -484,8 +489,8 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
 
           {/* Patients en salle */}
           {contenus.patients.length > 0 && (
-            <div style={{ ...PANEL, ...bloc('patients') }}>
-              <div style={PANEL_HEAD}>✦ {contenus.titrePatients}</div>
+            <div style={{ ...PANEL, ...panelAccent('patients'), ...bloc('patients') }}>
+              <div style={{ ...PANEL_HEAD, ...headAccent('patients') }}>✦ {contenus.titrePatients}</div>
               <div style={{ padding: '6px 22px 10px' }}>
                 {contenus.patients.map((p, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < contenus.patients.length - 1 ? '1px solid rgba(180,160,113,0.15)' : 'none' }}>
@@ -499,8 +504,8 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
 
           {/* Statistiques */}
           {contenus.stats.length > 0 && (
-            <div style={{ ...PANEL, ...bloc('stats') }}>
-              <div style={PANEL_HEAD}>✦ Statistiques</div>
+            <div style={{ ...PANEL, ...panelAccent('stats'), ...bloc('stats') }}>
+              <div style={{ ...PANEL_HEAD, ...headAccent('stats') }}>✦ Statistiques</div>
               <div style={{ padding: '14px 22px 18px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 {contenus.stats.map((s, i) => (
                   <div key={i} style={{ background: 'rgba(0,0,0,0.22)', borderTop: `3px solid ${s.col || '#D1B77C'}`, padding: '12px 14px' }}>
@@ -519,7 +524,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
             alt="Note de prix"
             onClick={() => setNoteZoom(true)}
             title="Cliquer pour agrandir"
-            style={{ ...bloc('tarifs'), width: '100%', display: encadres.find(x => x.type === 'tarifs')?.visible ? 'block' : 'none', borderRadius: 2, boxShadow: '0 4px 16px rgba(74,62,32,0.14)', cursor: 'zoom-in' }}
+            style={{ ...bloc('tarifs'), ...(accent('tarifs') ? { border: `4px solid ${accent('tarifs')}`, boxSizing: 'border-box' as const } : {}), width: '100%', display: encadres.find(x => x.type === 'tarifs')?.visible ? 'block' : 'none', borderRadius: 2, boxShadow: '0 4px 16px rgba(74,62,32,0.14)', cursor: 'zoom-in' }}
           />
 
           {noteZoom && createPortal(

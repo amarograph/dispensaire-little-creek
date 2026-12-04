@@ -15,6 +15,8 @@ export interface Encadre {
   titre: string;
   texte: string;
   couleur: string;
+  /** blocs du site : couleur d'accent choisie (vide = apparence d'origine) */
+  accent?: string;
   visible: boolean;
 }
 
@@ -62,6 +64,7 @@ export function normaliserEncadres(raw: unknown, supprimes: BlocSite[] = []): En
       titre:   typeof e.titre === 'string' ? e.titre : '',
       texte:   typeof e.texte === 'string' ? e.texte : '',
       couleur: typeof e.couleur === 'string' && e.couleur ? e.couleur : '#D1B77C',
+      accent:  typeof e.accent === 'string' ? e.accent : '',
       visible: e.visible !== false,
     }))
     .filter(e => !e.type || !supprimes.includes(e.type));
