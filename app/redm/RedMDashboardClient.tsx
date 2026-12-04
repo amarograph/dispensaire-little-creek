@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Emblem, { type EmblemName } from './_components/Emblem';
 import { isAdmin as checkIsAdmin, canRead } from '@/lib/permissions';
+import { normaliserEncadres, type Encadre } from './_lib/encadres';
 import { DEFAULT_DISPENSAIRE_STATUS, sanitaireColor, sanitaireLabel, type DispensaireStatus } from './_lib/sanitaireListes';
 
 const DISPLAY = "'Central Station', 'Georgia', serif";
@@ -71,9 +72,10 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
 
   const [CITATION, setCitation] = useState(DEFAULT_CITATION);
 
-  /* Encadrés créés depuis Admin › Tableau de bord REDM (colonne de droite) */
-  type Encadre = { id: string; titre: string; texte: string; couleur: string; visible: boolean };
-  const [encadres, setEncadres] = useState<Encadre[]>([]);
+  /* Colonne de droite : blocs du site + encadrés créés dans Admin › Tableau de bord REDM */
+  const [encadres, setEncadres] = useState<Encadre[]>(() => normaliserEncadres([]));
+  /* tant que la configuration n'est pas chargée, la colonne de droite reste invisible (évite qu'un bloc masqué clignote) */
+  const [encLoaded, setEncLoaded] = useState(preview);
 
   const [DISPENSAIRE,   setDispensaire]   = useState(DEFAULT_DISPENSAIRE);
   const [medecinsCount, setMedecinsCount] = useState<number | null>(null);
@@ -106,9 +108,10 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
         if (!d) return;
         if (d.citation)     setCitation(d.citation);
         if (d.dispensaire)  setDispensaire(c => ({ ...c, ...d.dispensaire }));
-        if (Array.isArray(d.encadres)) setEncadres(d.encadres);
+        if (d.encadres) setEncadres(normaliserEncadres(d.encadres));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setEncLoaded(true));
 
     fetch('/api/redm/medecins')
       .then(r => r.json())
@@ -164,6 +167,12 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, []);
+
+  /* Position et visibilité d'un bloc du site dans la colonne de droite */
+  const bloc = (type: 'etat' | 'citation' | 'tarifs'): React.CSSProperties => {
+    const e = encadres.find(x => x.type === type);
+    return { order: e ? encadres.indexOf(e) : 0, ...(e && e.visible === false ? { display: 'none' } : {}) };
+  };
 
   return (
     <div style={{ fontFamily: BODY }}>
@@ -357,9 +366,10 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
         </div>
 
         {/* ═══ COLONNE DROITE ═══ */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, visibility: encLoaded ? 'visible' : 'hidden' }}>
 
           {/* Information dispensaire */}
+          <div style={bloc('etat')}>
           <div style={PANEL}>
             <div style={PANEL_HEAD}>
               <span>✦ {TITRES.panelEtat}</span>
@@ -418,10 +428,11 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
 
             </div>
           </div>
+          </div>
 
           {/* Encadrés personnalisés (visibles seulement s'ils sont activés dans l'admin) */}
-          {encadres.filter(e => e.visible !== false && (e.titre || e.texte)).map(e => (
-            <div key={e.id} style={{ ...PANEL, borderLeft: `4px solid ${e.couleur || '#D1B77C'}`, overflow: 'hidden' }}>
+          {encadres.filter(e => !e.type && e.visible !== false && (e.titre || e.texte)).map(e => (
+            <div key={e.id} style={{ ...PANEL, order: encadres.indexOf(e), borderLeft: `4px solid ${e.couleur || '#D1B77C'}`, overflow: 'hidden' }}>
               {e.titre && <div style={{ ...PANEL_HEAD, color: e.couleur || '#EADCB9' }}>{e.titre}</div>}
               {e.texte && (
                 <div style={{ padding: '16px 22px', fontFamily: BODY, fontWeight: 400, fontSize: 19, color: '#E3D6B3', lineHeight: 1.7, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
@@ -432,7 +443,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
           ))}
 
           {/* Citation */}
-          <div style={{ ...PANEL, padding: '20px 24px', borderLeft: '3px solid rgba(180,160,113,0.50)' }}>
+          <div style={{ ...bloc('citation'), ...PANEL, padding: '20px 24px', borderLeft: '3px solid rgba(180,160,113,0.50)' }}>
             <div style={{ fontFamily: BODY, fontWeight: 300, fontSize: 20, color: '#C8BEA5', lineHeight: 1.80, fontStyle: 'italic' }}>
               "{CITATION.text}"
             </div>
@@ -448,7 +459,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
             alt="Note de prix"
             onClick={() => setNoteZoom(true)}
             title="Cliquer pour agrandir"
-            style={{ width: '100%', display: 'block', borderRadius: 2, boxShadow: '0 4px 16px rgba(74,62,32,0.14)', cursor: 'zoom-in' }}
+            style={{ ...bloc('tarifs'), width: '100%', display: encadres.find(x => x.type === 'tarifs')?.visible === false ? 'none' : 'block', borderRadius: 2, boxShadow: '0 4px 16px rgba(74,62,32,0.14)', cursor: 'zoom-in' }}
           />
 
           {noteZoom && createPortal(
