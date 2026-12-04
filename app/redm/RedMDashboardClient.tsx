@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Emblem, { type EmblemName } from './_components/Emblem';
 import { isAdmin as checkIsAdmin, canRead } from '@/lib/permissions';
-import { normaliserEncadres, titreNotes, type BlocSite, type Encadre } from './_lib/encadres';
+import { normaliserEncadres, normaliserSupprimes, titreNotes, type BlocSite, type Encadre } from './_lib/encadres';
 import { DEFAULT_DISPENSAIRE_STATUS, sanitaireColor, sanitaireLabel, type DispensaireStatus } from './_lib/sanitaireListes';
 
 const DISPLAY = "'Central Station', 'Georgia', serif";
@@ -115,7 +115,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
         if (!d) return;
         if (d.citation)     setCitation(d.citation);
         if (d.dispensaire)  setDispensaire(c => ({ ...c, ...d.dispensaire }));
-        if (d.encadres) setEncadres(normaliserEncadres(d.encadres));
+        if (d.encadres) setEncadres(normaliserEncadres(d.encadres, normaliserSupprimes(d.blocsSupprimes)));
         setContenus({
           notes:    Array.isArray(d.registre) ? d.registre.filter((r: { heure?: string; msg?: string }) => r && (r.heure || r.msg)) : [],
           patients: Array.isArray(d.patients) ? d.patients.filter((p: { nom?: string }) => p && p.nom) : [],
@@ -185,7 +185,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
   /* Position et visibilité d'un bloc du site dans la colonne de droite */
   const bloc = (type: BlocSite): React.CSSProperties => {
     const e = encadres.find(x => x.type === type);
-    return { order: e ? encadres.indexOf(e) : 0, ...(e && e.visible === false ? { display: 'none' } : {}) };
+    return { order: e ? encadres.indexOf(e) : 0, ...(!e || e.visible === false ? { display: 'none' } : {}) };
   };
 
   return (
@@ -519,7 +519,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
             alt="Note de prix"
             onClick={() => setNoteZoom(true)}
             title="Cliquer pour agrandir"
-            style={{ ...bloc('tarifs'), width: '100%', display: encadres.find(x => x.type === 'tarifs')?.visible === false ? 'none' : 'block', borderRadius: 2, boxShadow: '0 4px 16px rgba(74,62,32,0.14)', cursor: 'zoom-in' }}
+            style={{ ...bloc('tarifs'), width: '100%', display: encadres.find(x => x.type === 'tarifs')?.visible ? 'block' : 'none', borderRadius: 2, boxShadow: '0 4px 16px rgba(74,62,32,0.14)', cursor: 'zoom-in' }}
           />
 
           {noteZoom && createPortal(

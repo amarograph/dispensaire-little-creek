@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { BLOCS_AVEC_SECTION, BLOCS_SITE, normaliserEncadres, titreNotes, type Encadre } from '@/app/redm/_lib/encadres';
+import { BLOCS_AVEC_SECTION, BLOCS_SITE, nouveauBloc, normaliserEncadres, normaliserSupprimes, titreNotes, type BlocSite, type Encadre } from '@/app/redm/_lib/encadres';
 
 const MONO    = "'Libre Baskerville', Georgia, serif";
 const DISPLAY = "'Central Station', Georgia, serif";
@@ -55,10 +55,13 @@ interface DashboardConfig {
   citation: CitationData; stats: StatItem[]; titres: TitresData;
   dispensaire: DispensaireInfo;
   encadres: Encadre[];
+  /** blocs du site retirés de la liste (restaurables) */
+  blocsSupprimes: BlocSite[];
 }
 
 const DEFAULTS: DashboardConfig = {
   encadres: normaliserEncadres([]),
+  blocsSupprimes: [],
   titres: {
     surtitle:      "Dispensaire Medical · Comté de West Elizabeth",
     title:         'Carnet du dispensaire',
@@ -177,7 +180,8 @@ export default function RedmDashboardAdmin() {
             ...c, ...d,
             titres:      { ...DEFAULTS.titres,      ...(d.titres ?? {}), panelRegistre: titreNotes(d.titres?.panelRegistre) },
             dispensaire: { ...DEFAULTS.dispensaire, ...(d.dispensaire ?? {}) },
-            encadres:    normaliserEncadres(d.encadres),
+            encadres:    normaliserEncadres(d.encadres, normaliserSupprimes(d.blocsSupprimes)),
+            blocsSupprimes: normaliserSupprimes(d.blocsSupprimes),
           }));
           setFormKey(k => k + 1); // remount inputs with loaded defaultValues
         }
@@ -197,6 +201,7 @@ export default function RedmDashboardAdmin() {
   function collectCfg(): DashboardConfig {
     const t = cfg.titres;
     return {
+      blocsSupprimes: cfg.blocsSupprimes,
       encadres: cfg.encadres.map((e, i) => e.type ? e : ({
         id:      e.id,
         titre:   readText(`encadres.${i}.titre`).trim(),
@@ -281,6 +286,14 @@ export default function RedmDashboardAdmin() {
   function removeEncadre(i: number) {
     if (!window.confirm('Supprimer cet encadré ? (Pour le cacher seulement, utilise « Masqué ».)')) return;
     mutate(c => ({ ...c, encadres: c.encadres.filter((_, j) => j !== i) }));
+  }
+  function removeBloc(i: number) {
+    const e = cfg.encadres[i]; if (!e?.type) return;
+    if (!window.confirm(`Retirer « ${BLOCS_SITE[e.type]} » de l'accueil ? Son contenu est conservé : tu pourras le remettre ensuite.`)) return;
+    mutate(c => ({ ...c, encadres: c.encadres.filter((_, j) => j !== i), blocsSupprimes: [...c.blocsSupprimes, e.type!] }));
+  }
+  function restoreBloc(type: BlocSite) {
+    mutate(c => ({ ...c, encadres: [...c.encadres, nouveauBloc(type)], blocsSupprimes: c.blocsSupprimes.filter(t => t !== type) }));
   }
   function moveEncadre(i: number, d: -1 | 1) {
     mutate(c => {
@@ -399,6 +412,7 @@ export default function RedmDashboardAdmin() {
                 </button>
                 <button onClick={() => moveEncadre(i, -1)} disabled={i === 0} title="Monter" style={{ ...btnAdd, marginTop: 0, padding: '9px 13px', opacity: i === 0 ? 0.35 : 1 }}>↑</button>
                 <button onClick={() => moveEncadre(i, 1)} disabled={i === cfg.encadres.length - 1} title="Descendre" style={{ ...btnAdd, marginTop: 0, padding: '9px 13px', opacity: i === cfg.encadres.length - 1 ? 0.35 : 1 }}>↓</button>
+                <button onClick={() => removeBloc(i)} title="Retirer de l'accueil" style={btnDel}>✕</button>
               </div>
             ) : (
               <div key={e.id} style={{ background: 'rgba(0,0,0,0.22)', border: '1px solid rgba(255,255,255,0.07)', borderLeft: `5px solid ${e.visible ? e.couleur : 'rgba(180,160,113,0.25)'}`, borderRadius: 10, padding: '16px 18px', opacity: e.visible ? 1 : 0.65, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -418,6 +432,14 @@ export default function RedmDashboardAdmin() {
               </div>
             ))}
             <button onClick={addEncadre} style={btnAdd}>+ Nouvel encadré</button>
+            {cfg.blocsSupprimes.length > 0 && (
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', paddingTop: 14, marginTop: 6, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+                <span style={{ fontSize: 13, color: T.muted, letterSpacing: 1 }}>BLOCS RETIRÉS :</span>
+                {cfg.blocsSupprimes.map(t => (
+                  <button key={t} onClick={() => restoreBloc(t)} style={{ ...btnAdd, marginTop: 0, padding: '7px 14px', fontSize: 14 }}>+ Remettre « {BLOCS_SITE[t]} »</button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

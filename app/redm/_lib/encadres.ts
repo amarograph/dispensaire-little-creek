@@ -39,12 +39,21 @@ export function titreNotes(valeur?: string): string {
 const TYPES = Object.keys(BLOCS_SITE) as BlocSite[];
 const MASQUES_PAR_DEFAUT: BlocSite[] = ['notes', 'patients', 'stats'];
 
-function blocSite(type: BlocSite): Encadre {
+export function nouveauBloc(type: BlocSite): Encadre {
   return { id: `site-${type}`, type, titre: BLOCS_SITE[type], texte: '', couleur: '#D1B77C', visible: !MASQUES_PAR_DEFAUT.includes(type) };
 }
 
-/** Valide la liste enregistrée et y ajoute les blocs du site manquants (ordre d'origine : état, encadrés, citation, tarifs, puis notes, patients, statistiques). */
-export function normaliserEncadres(raw: unknown): Encadre[] {
+/** Blocs du site retirés volontairement de la liste (valeurs valides uniquement). */
+export function normaliserSupprimes(raw: unknown): BlocSite[] {
+  return (Array.isArray(raw) ? raw : []).filter((t): t is BlocSite => TYPES.includes(t as BlocSite));
+}
+
+/**
+ * Valide la liste enregistrée et y ajoute les blocs du site manquants
+ * (ordre d'origine : état, encadrés, citation, tarifs, puis notes, patients, statistiques).
+ * `supprimes` : blocs retirés volontairement, qu'on ne rajoute pas automatiquement.
+ */
+export function normaliserEncadres(raw: unknown, supprimes: BlocSite[] = []): Encadre[] {
   const liste: Encadre[] = (Array.isArray(raw) ? raw : [])
     .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object' && typeof (e as Record<string, unknown>).id === 'string')
     .map(e => ({
@@ -54,11 +63,12 @@ export function normaliserEncadres(raw: unknown): Encadre[] {
       texte:   typeof e.texte === 'string' ? e.texte : '',
       couleur: typeof e.couleur === 'string' && e.couleur ? e.couleur : '#D1B77C',
       visible: e.visible !== false,
-    }));
+    }))
+    .filter(e => !e.type || !supprimes.includes(e.type));
   const a = (t: BlocSite) => liste.some(e => e.type === t);
-  if (!a('etat'))     liste.unshift(blocSite('etat'));
-  if (!a('citation')) liste.push(blocSite('citation'));
-  if (!a('tarifs'))   liste.push(blocSite('tarifs'));
-  for (const t of MASQUES_PAR_DEFAUT) if (!a(t)) liste.push(blocSite(t));
+  if (!a('etat') && !supprimes.includes('etat')) liste.unshift(nouveauBloc('etat'));
+  if (!a('citation') && !supprimes.includes('citation')) liste.push(nouveauBloc('citation'));
+  if (!a('tarifs') && !supprimes.includes('tarifs')) liste.push(nouveauBloc('tarifs'));
+  for (const t of MASQUES_PAR_DEFAUT) if (!a(t) && !supprimes.includes(t)) liste.push(nouveauBloc(t));
   return liste;
 }
