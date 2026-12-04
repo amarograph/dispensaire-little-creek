@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { BLOCS_SITE, normaliserEncadres, type Encadre } from '@/app/redm/_lib/encadres';
+import { BLOCS_AVEC_SECTION, BLOCS_SITE, normaliserEncadres, type Encadre } from '@/app/redm/_lib/encadres';
 
 const MONO    = "'Libre Baskerville', Georgia, serif";
 const DISPLAY = "'Central Station', Georgia, serif";
@@ -383,14 +383,14 @@ export default function RedmDashboardAdmin() {
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '28px 32px' }}>
           <SectionTitle title="COLONNE DE DROITE DE L'ACCUEIL" />
           <div style={{ fontSize: 14, color: T.muted, lineHeight: 1.7, marginBottom: 18 }}>
-            Les blocs de la colonne de droite, dans l'ordre où ils s'affichent. Les <b style={{ color: T.gold }}>blocs du site</b> (État du dispensaire, Citation, Note de prix)
-            peuvent être masqués ou déplacés ; tes propres encadrés se créent, se modifient et se suppriment ici. Un bloc <b style={{ color: T.gold }}>Masqué</b> reste enregistré mais
+            Les blocs de la colonne de droite, dans l'ordre où ils s'affichent. Les <b style={{ color: T.gold }}>blocs du site</b> (État du dispensaire, Citation, Note de prix, Notes importantes, Patients en salle, Statistiques)
+            peuvent être masqués ou déplacés (Notes importantes, Patients en salle et Statistiques sont masqués tant que tu ne les actives pas) ; tes propres encadrés se créent, se modifient et se suppriment ici. Un bloc <b style={{ color: T.gold }}>Masqué</b> reste enregistré mais
             n'apparaît pas. Clique sur « Sauvegarder tout » pour appliquer.
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {cfg.encadres.map((e, i) => e.type ? (
               <div key={e.id} style={{ background: 'rgba(0,0,0,0.12)', border: '1px solid rgba(255,255,255,0.07)', borderLeft: `5px solid ${e.visible ? T.sepia : 'rgba(180,160,113,0.25)'}`, borderRadius: 10, padding: '14px 18px', opacity: e.visible ? 1 : 0.65, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ flex: 1, minWidth: 220, fontSize: 17, color: T.gold }}>{BLOCS_SITE[e.type!]}</span>
+                <span style={{ flex: 1, minWidth: 220, fontSize: 17, color: T.gold }}>{BLOCS_SITE[e.type!]}{BLOCS_AVEC_SECTION.includes(e.type!) && <span style={{ fontSize: 13, color: T.muted, marginLeft: 10 }}>— contenu à modifier plus bas</span>}</span>
                 <span style={{ fontSize: 12, letterSpacing: 2, color: T.muted, textTransform: 'uppercase' }}>Bloc du site</span>
                 <button onClick={() => setEncadreProp(i, { visible: !e.visible })}
                   title={e.visible ? 'Cliquer pour le masquer' : 'Cliquer pour l’afficher'}

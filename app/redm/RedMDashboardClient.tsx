@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Emblem, { type EmblemName } from './_components/Emblem';
 import { isAdmin as checkIsAdmin, canRead } from '@/lib/permissions';
-import { normaliserEncadres, type Encadre } from './_lib/encadres';
+import { normaliserEncadres, type BlocSite, type Encadre } from './_lib/encadres';
 import { DEFAULT_DISPENSAIRE_STATUS, sanitaireColor, sanitaireLabel, type DispensaireStatus } from './_lib/sanitaireListes';
 
 const DISPLAY = "'Central Station', 'Georgia', serif";
@@ -76,6 +76,13 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
   const [encadres, setEncadres] = useState<Encadre[]>(() => normaliserEncadres([]));
   /* tant que la configuration n'est pas chargée, la colonne de droite reste invisible (évite qu'un bloc masqué clignote) */
   const [encLoaded, setEncLoaded] = useState(preview);
+  /* Contenu des anciennes sections de l'admin (Notes importantes, Patients en salle, Statistiques) */
+  const [contenus, setContenus] = useState<{
+    notes: { heure: string; msg: string; dot: string }[];
+    patients: { nom: string; etat: string; col: string }[];
+    stats: { label: string; val: string; unit: string; col: string }[];
+    titreNotes: string; titrePatients: string;
+  }>({ notes: [], patients: [], stats: [], titreNotes: 'Notes importantes', titrePatients: 'Patients en salle' });
 
   const [DISPENSAIRE,   setDispensaire]   = useState(DEFAULT_DISPENSAIRE);
   const [medecinsCount, setMedecinsCount] = useState<number | null>(null);
@@ -109,6 +116,13 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
         if (d.citation)     setCitation(d.citation);
         if (d.dispensaire)  setDispensaire(c => ({ ...c, ...d.dispensaire }));
         if (d.encadres) setEncadres(normaliserEncadres(d.encadres));
+        setContenus({
+          notes:    Array.isArray(d.registre) ? d.registre.filter((r: { heure?: string; msg?: string }) => r && (r.heure || r.msg)) : [],
+          patients: Array.isArray(d.patients) ? d.patients.filter((p: { nom?: string }) => p && p.nom) : [],
+          stats:    Array.isArray(d.stats) ? d.stats.filter((s: { val?: string }) => s && s.val) : [],
+          titreNotes:    d.titres?.panelRegistre || 'Notes importantes',
+          titrePatients: d.titres?.panelPatients || 'Patients en salle',
+        });
       })
       .catch(() => {})
       .finally(() => setEncLoaded(true));
@@ -169,7 +183,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
   }, []);
 
   /* Position et visibilité d'un bloc du site dans la colonne de droite */
-  const bloc = (type: 'etat' | 'citation' | 'tarifs'): React.CSSProperties => {
+  const bloc = (type: BlocSite): React.CSSProperties => {
     const e = encadres.find(x => x.type === type);
     return { order: e ? encadres.indexOf(e) : 0, ...(e && e.visible === false ? { display: 'none' } : {}) };
   };
@@ -451,6 +465,52 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
               — {CITATION.author}
             </div>
           </div>
+
+          {/* Notes importantes (masqué tant qu'il n'est pas activé dans l'admin) */}
+          {contenus.notes.length > 0 && (
+            <div style={{ ...PANEL, ...bloc('notes') }}>
+              <div style={PANEL_HEAD}>✦ {contenus.titreNotes}</div>
+              <div style={{ padding: '6px 22px 10px' }}>
+                {contenus.notes.map((n, i) => (
+                  <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '10px 0', borderBottom: i < contenus.notes.length - 1 ? '1px solid rgba(180,160,113,0.15)' : 'none' }}>
+                    {n.heure && <span style={{ fontFamily: MONO, fontSize: 15, color: '#D1B77C', minWidth: 52, flexShrink: 0 }}>{n.heure}</span>}
+                    <span style={{ width: 9, height: 9, borderRadius: '50%', background: n.dot || '#D1B77C', border: '1px solid rgba(234,220,185,0.40)', flexShrink: 0, alignSelf: 'center' }} />
+                    <span style={{ fontFamily: BODY, fontWeight: 400, fontSize: 19, color: '#E3D6B3', lineHeight: 1.5, overflowWrap: 'anywhere' }}>{n.msg}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Patients en salle */}
+          {contenus.patients.length > 0 && (
+            <div style={{ ...PANEL, ...bloc('patients') }}>
+              <div style={PANEL_HEAD}>✦ {contenus.titrePatients}</div>
+              <div style={{ padding: '6px 22px 10px' }}>
+                {contenus.patients.map((p, i) => (
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < contenus.patients.length - 1 ? '1px solid rgba(180,160,113,0.15)' : 'none' }}>
+                    <span style={{ fontFamily: BODY, fontWeight: 600, fontSize: 19, color: '#EADCB9', overflowWrap: 'anywhere' }}>{p.nom}</span>
+                    {p.etat && <span style={{ fontFamily: MONO, fontSize: 14, color: '#F3EBD2', background: p.col || '#42663C', padding: '3px 10px', letterSpacing: '0.06em', flexShrink: 0 }}>{p.etat}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Statistiques */}
+          {contenus.stats.length > 0 && (
+            <div style={{ ...PANEL, ...bloc('stats') }}>
+              <div style={PANEL_HEAD}>✦ Statistiques</div>
+              <div style={{ padding: '14px 22px 18px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                {contenus.stats.map((s, i) => (
+                  <div key={i} style={{ background: 'rgba(0,0,0,0.22)', borderTop: `3px solid ${s.col || '#D1B77C'}`, padding: '12px 14px' }}>
+                    <div style={{ fontFamily: DISPLAY, fontSize: 30, color: '#EADCB9', lineHeight: 1.1 }}>{s.val}{s.unit ? <span style={{ fontSize: 18, color: '#C8BEA5', marginLeft: 3 }}>{s.unit}</span> : null}</div>
+                    <div style={{ fontFamily: MONO, fontSize: 12, color: '#C8BEA5', letterSpacing: '0.08em', marginTop: 6 }}>{s.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Note de prix */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
