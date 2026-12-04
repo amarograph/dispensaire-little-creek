@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Emblem, { type EmblemName } from './_components/Emblem';
 import { isAdmin as checkIsAdmin, canRead } from '@/lib/permissions';
-import { normaliserEncadres, type BlocSite, type Encadre } from './_lib/encadres';
+import { normaliserEncadres, titreNotes, type BlocSite, type Encadre } from './_lib/encadres';
 import { DEFAULT_DISPENSAIRE_STATUS, sanitaireColor, sanitaireLabel, type DispensaireStatus } from './_lib/sanitaireListes';
 
 const DISPLAY = "'Central Station', 'Georgia', serif";
@@ -120,7 +120,7 @@ export default function RedMDashboardClient({ roles, preview = false }: { roles:
           notes:    Array.isArray(d.registre) ? d.registre.filter((r: { heure?: string; msg?: string }) => r && (r.heure || r.msg)) : [],
           patients: Array.isArray(d.patients) ? d.patients.filter((p: { nom?: string }) => p && p.nom) : [],
           stats:    Array.isArray(d.stats) ? d.stats.filter((s: { val?: string }) => s && s.val) : [],
-          titreNotes:    d.titres?.panelRegistre || 'Notes importantes',
+          titreNotes:    titreNotes(d.titres?.panelRegistre),
           titrePatients: d.titres?.panelPatients || 'Patients en salle',
         });
       })

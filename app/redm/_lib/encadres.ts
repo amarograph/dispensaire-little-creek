@@ -30,6 +30,12 @@ export const BLOCS_SITE: Record<BlocSite, string> = {
 /** Blocs dont le contenu se modifie dans une autre section de la page d'admin */
 export const BLOCS_AVEC_SECTION: BlocSite[] = ['notes', 'patients', 'stats', 'citation'];
 
+/** Titre du panneau « Notes importantes » : l'ancien nom « Registre du jour », encore enregistré, est remplacé. */
+export function titreNotes(valeur?: string): string {
+  const v = (valeur ?? '').trim();
+  return !v || /^registre du jour$/i.test(v) ? 'Notes importantes' : v;
+}
+
 const TYPES = Object.keys(BLOCS_SITE) as BlocSite[];
 const MASQUES_PAR_DEFAUT: BlocSite[] = ['notes', 'patients', 'stats'];
 

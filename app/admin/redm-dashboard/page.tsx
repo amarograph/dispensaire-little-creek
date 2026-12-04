@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { BLOCS_AVEC_SECTION, BLOCS_SITE, normaliserEncadres, type Encadre } from '@/app/redm/_lib/encadres';
+import { BLOCS_AVEC_SECTION, BLOCS_SITE, normaliserEncadres, titreNotes, type Encadre } from '@/app/redm/_lib/encadres';
 
 const MONO    = "'Libre Baskerville', Georgia, serif";
 const DISPLAY = "'Central Station', Georgia, serif";
@@ -175,7 +175,7 @@ export default function RedmDashboardAdmin() {
         } else if (d) {
           setCfg(c => ({
             ...c, ...d,
-            titres:      { ...DEFAULTS.titres,      ...(d.titres ?? {}) },
+            titres:      { ...DEFAULTS.titres,      ...(d.titres ?? {}), panelRegistre: titreNotes(d.titres?.panelRegistre) },
             dispensaire: { ...DEFAULTS.dispensaire, ...(d.dispensaire ?? {}) },
             encadres:    normaliserEncadres(d.encadres),
           }));
